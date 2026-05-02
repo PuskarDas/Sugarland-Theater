@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sugarland Theaters · Seat Booking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Variables ─────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #0a0a0f;
+  --surface:   #13131c;
+  --surface2:  #1c1c2a;
+  --border:    rgba(255,255,255,0.08);
+  --gold:      #c9a84c;
+  --gold-dim:  rgba(201,168,76,0.25);
+  --gold-glow: rgba(201,168,76,0.12);
+  --text:      #e8e4d8;
+  --text-dim:  rgba(232,228,216,0.45);
+  --available: #2563eb;
+  --available-h:#3b82f6;
+  --occupied:  #2a2a38;
+  --selected:  #c9a84c;
+  --selected-b:#a8893a;
+  --vip:       #7c3aed;
+  --vip-h:     #9461f5;
+  --radius:    10px;
+  --seat-size: 28px;
+  --seat-gap:  5px;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Jost', sans-serif;
+  font-weight: 300;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grain overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0; opacity: 0.6;
+}
+
+/* ── Header ─────────────────────────────────────────────────────── */
+.header {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(10,10,15,0.9);
+  backdrop-filter: blur(12px);
+}
+
+.logo {
+  font-family: 'Bebas Neue', cursive;
+  font-size: 1.7rem;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  line-height: 1;
+}
+
+.logo span { color: var(--text); }
+
+.movie-info { text-align: center; flex: 1; }
+.movie-title { font-size: 0.95rem; font-weight: 600; letter-spacing: 0.06em; }
+.movie-meta  { font-size: 0.72rem; color: var(--text-dim); letter-spacing: 0.08em; margin-top: 2px; }
+
+.header-action button {
+  background: var(--gold);
+  color: #000;
+  border: none;
+  border-radius: 6px;
+  padding: 9px 20px;
+  font-family: 'Jost', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+.header-action button:hover  { background: #e0ba5a; }
+.header-action button:active { transform: scale(0.97); }
+.header-action button:disabled {
+  background: var(--occupied);
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+/* ── Main layout ────────────────────────────────────────────────── */
+.layout {
+  position: relative; z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  grid-template-rows: 1fr;
+  height: calc(100vh - 65px);
+  overflow: hidden;
+}
+
+/* ── Seat map area ──────────────────────────────────────────────── */
+.map-area {
+  overflow: auto;
+  padding: 32px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ── Screen ─────────────────────────────────────────────────────── */
+.screen-wrap {
+  width: 100%;
+  max-width: 680px;
+  margin-bottom: 40px;
+  text-align: center;
+}
+
+.screen {
+  height: 10px;
+  background: linear-gradient(to bottom, #d0d0e0 0%, rgba(200,200,220,0.1) 100%);
+  border-radius: 4px 4px 0 0;
+  box-shadow: 0 0 40px 8px rgba(200,210,255,0.18), 0 0 80px 20px rgba(200,210,255,0.08);
+  margin-bottom: 6px;
+}
+
+.screen-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.28em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+/* ── Full seat map (desktop/tablet) ─────────────────────────────── */
+#fullMap { width: 100%; max-width: 680px; }
+
+.cinema-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.seat-row {
+  display: flex;
+  align-items: center;
+  gap: var(--seat-gap);
+}
+
+.row-label {
+  width: 18px;
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  letter-spacing: 0.05em;
+  text-align: center;
+  flex-shrink: 0;
+  font-weight: 500;
+}
+
+.seat-section { display: flex; gap: var(--seat-gap); }
+.aisle { width: 20px; flex-shrink: 0; }
+
+.seat {
+  width: var(--seat-size);
+  height: var(--seat-size);
+  border-radius: 5px 5px 3px 3px;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.15s, box-shadow 0.15s;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.seat::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 15%; right: 15%;
+  height: 3px;
+  background: rgba(0,0,0,0.25);
+  border-radius: 0 0 3px 3px;
+}
+
+.seat.available {
+  background: var(--available);
+  box-shadow: 0 2px 6px rgba(37,99,235,0.3);
+}
+.seat.available:hover {
+  background: var(--available-h);
+  transform: translateY(-2px) scale(1.08);
+  box-shadow: 0 6px 16px rgba(37,99,235,0.5);
+}
+
+.seat.vip {
+  background: var(--vip);
+  box-shadow: 0 2px 6px rgba(124,58,237,0.3);
+}
+.seat.vip:hover {
+  background: var(--vip-h);
+  transform: translateY(-2px) scale(1.08);
+  box-shadow: 0 6px 16px rgba(124,58,237,0.5);
+}
+
+.seat.occupied {
+  background: var(--occupied);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.seat.occupied::before {
+  content: '×';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: rgba(255,255,255,0.15);
+  font-weight: 700;
+}
+
+.seat.selected {
+  background: var(--selected) !important;
+  box-shadow: 0 0 0 2px var(--gold), 0 4px 16px rgba(201,168,76,0.5);
+  transform: translateY(-2px) scale(1.08);
+}
+
+.seat-row-gap { height: 8px; }
+
+/* ── Mobile sector map ──────────────────────────────────────────── */
+#sectorMap { display: none; width: 100%; max-width: 360px; }
+
+.sector-screen { margin-bottom: 16px; }
+
+.sector-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: 10px;
+}
+
+.sector-zone {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 8px;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+  position: relative;
+  overflow: hidden;
+}
+
+.sector-zone:hover  { background: #222234; border-color: var(--gold-dim); transform: scale(1.03); }
+.sector-zone:active { transform: scale(0.97); }
+.sector-zone.active { border-color: var(--gold); background: var(--gold-glow); }
+
+.zone-dots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+.sector-zone.wide .zone-dots { grid-template-columns: repeat(8, 1fr); }
+
+.dot {
+  width: 6px; height: 6px;
+  border-radius: 2px;
+  background: var(--available);
+}
+.dot.occ { background: var(--occupied); }
+.dot.sel { background: var(--selected); }
+
+.zone-label {
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.zone-avail {
+  font-size: 0.75rem;
+  color: var(--gold);
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+/* Zoomed sector view */
+#zoomedSector {
+  display: none;
+  width: 100%;
+  max-width: 360px;
+  margin-top: 16px;
+}
+
+.zoom-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.back-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-family: 'Jost', sans-serif;
+  font-size: 0.78rem;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 5px;
+}
+
+.zoom-title { font-size: 0.85rem; font-weight: 500; letter-spacing: 0.05em; }
+
+/* ── Legend ─────────────────────────────────────────────────────── */
+.legend {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 24px;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-radius: 50px;
+  border: 1px solid var(--border);
+}
+
+.legend-item {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 0.72rem; letter-spacing: 0.06em; color: var(--text-dim);
+}
+
+.legend-dot {
+  width: 14px; height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────── */
+.sidebar {
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-header {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-title {
+  font-family: 'Bebas Neue', cursive;
+  font-size: 1.3rem;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+  margin-bottom: 2px;
+}
+
+.sidebar-sub { font-size: 0.72rem; color: var(--text-dim); letter-spacing: 0.06em; }
+
+/* Showtime picker */
+.section-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.16em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  padding: 16px 20px 8px;
+}
+
+.showtime-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 20px 16px;
+}
+
+.showtime-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 6px;
+  font-family: 'Jost', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.2s;
+}
+.showtime-btn:hover  { border-color: var(--gold-dim); }
+.showtime-btn.active { border-color: var(--gold); background: var(--gold-glow); color: var(--gold); }
+.showtime-btn .st-date { font-size: 0.65rem; color: var(--text-dim); margin-top: 2px; display: block; font-weight: 300; }
+
+/* Ticket type */
+.ticket-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 20px 16px;
+}
+
+.ticket-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.ticket-info { display: flex; flex-direction: column; }
+.ticket-name { font-size: 0.82rem; font-weight: 500; }
+.ticket-price { font-size: 0.72rem; color: var(--gold); margin-top: 1px; }
+
+.qty-ctrl { display: flex; align-items: center; gap: 10px; }
+.qty-btn {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  line-height: 1;
+  transition: border-color 0.2s, background 0.2s;
+}
+.qty-btn:hover { border-color: var(--gold); background: var(--gold-glow); color: var(--gold); }
+.qty-num { font-size: 0.9rem; font-weight: 500; min-width: 16px; text-align: center; }
+
+/* Selected seats display */
+.selected-seats-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 20px;
+}
+
+.no-seats {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  text-align: center;
+  padding: 20px 0;
+  letter-spacing: 0.05em;
+}
+
+.seat-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--gold-glow);
+  border: 1px solid var(--gold-dim);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--gold);
+  margin: 3px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.seat-tag:hover { background: rgba(201,168,76,0.2); }
+.seat-tag .remove { opacity: 0.6; font-size: 0.7rem; }
+
+/* Total & confirm */
+.sidebar-footer {
+  border-top: 1px solid var(--border);
+  padding: 16px 20px;
+}
+
+.price-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 14px;
+}
+
+.price-label { font-size: 0.78rem; color: var(--text-dim); letter-spacing: 0.06em; }
+.price-total { font-family: 'Bebas Neue', cursive; font-size: 1.8rem; color: var(--gold); letter-spacing: 0.05em; }
+
+.confirm-btn {
+  width: 100%;
+  background: var(--gold);
+  color: #000;
+  border: none;
+  border-radius: 8px;
+  padding: 14px;
+  font-family: 'Bebas Neue', cursive;
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+.confirm-btn:hover  { background: #e0ba5a; }
+.confirm-btn:active { transform: scale(0.98); }
+.confirm-btn:disabled {
+  background: var(--occupied);
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+/* ── Mobile bottom sheet ─────────────────────────────────────────── */
+.mobile-bar {
+  display: none;
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  z-index: 100;
+  padding: 12px 20px 20px;
+}
+
+.mobile-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.mobile-seats-label { font-size: 0.78rem; color: var(--text-dim); }
+.mobile-total { font-family: 'Bebas Neue', cursive; font-size: 1.5rem; color: var(--gold); }
+
+.mobile-confirm {
+  width: 100%;
+  background: var(--gold);
+  color: #000;
+  border: none;
+  border-radius: 8px;
+  padding: 14px;
+  font-family: 'Bebas Neue', cursive;
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+.mobile-confirm:disabled { background: var(--occupied); color: var(--text-dim); }
+
+/* Sheet toggle */
+.sheet-toggle {
+  display: none;
+  position: fixed;
+  bottom: 90px; right: 20px;
+  z-index: 101;
+  background: var(--gold);
+  color: #000;
+  border: none;
+  border-radius: 50px;
+  padding: 10px 18px;
+  font-family: 'Jost', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(201,168,76,0.4);
+}
+
+/* ── Toast ───────────────────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  top: 80px; left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: var(--gold);
+  color: #000;
+  padding: 10px 24px;
+  border-radius: 50px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  z-index: 200;
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── Modal ───────────────────────────────────────────────────────── */
+.modal-backdrop {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 300;
+  align-items: center; justify-content: center;
+}
+.modal-backdrop.open { display: flex; }
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 32px;
+  max-width: 380px;
+  width: 90%;
+  text-align: center;
+  animation: popIn 0.3s ease;
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.9); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.modal-icon { font-size: 2.5rem; margin-bottom: 12px; }
+.modal-title { font-family: 'Bebas Neue', cursive; font-size: 1.8rem; color: var(--gold); letter-spacing: 0.08em; margin-bottom: 8px; }
+.modal-body { font-size: 0.85rem; color: var(--text-dim); line-height: 1.6; margin-bottom: 20px; }
+.modal-seats { font-size: 0.82rem; color: var(--text); font-weight: 500; margin-bottom: 20px; }
+
+.modal-btn {
+  background: var(--gold);
+  color: #000;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 32px;
+  font-family: 'Bebas Neue', cursive;
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  :root { --seat-size: 24px; --seat-gap: 4px; }
+  .layout { grid-template-columns: 1fr; height: auto; }
+  .sidebar { display: none; }
+  .map-area { padding-bottom: 110px; }
+  .mobile-bar { display: block; }
+}
+
+@media (max-width: 600px) {
+  :root { --seat-size: 20px; --seat-gap: 3px; }
+  .header { padding: 14px 16px; }
+  .logo { font-size: 1.3rem; }
+  .movie-title { font-size: 0.82rem; }
+  .map-area { padding: 20px 12px 110px; align-items: center; }
+  #fullMap  { display: none; }
+  #sectorMap { display: block; }
+  .legend { gap: 12px; padding: 10px 14px; }
+}
+
+@media (min-width: 601px) {
+  #sectorMap    { display: none !important; }
+  #zoomedSector { display: none !important; }
+  #fullMap      { display: block !important; }
+}
+
+/* Staggered seat animation */
+@keyframes seatIn {
+  from { opacity: 0; transform: scale(0.5); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.seat { animation: seatIn 0.2s ease both; }
+</style>
+</head>
+<body>
+
+<!-- ── Toast ── -->
+<div class="toast" id="toast"></div>
+
+<!-- ── Header ── -->
+<header class="header">
+  <div class="logo">Sugar<span>land</span></div>
+  <div class="movie-info">
+    <div class="movie-title">Interstellar: Director's Cut</div>
+    <div class="movie-meta">Screen 3 · 2h 49m · PG-13</div>
+  </div>
+  <div class="header-action">
+    <button id="headerConfirmBtn" disabled onclick="confirmBooking()">Book Seats</button>
+  </div>
+</header>
+
+<!-- ── Main layout ── -->
+<div class="layout">
+
+  <!-- MAP AREA -->
+  <main class="map-area">
+
+    <div class="screen-wrap">
+      <div class="screen"></div>
+      <div class="screen-label">Screen</div>
+    </div>
+
+    <!-- Full seat map (desktop / tablet) -->
+    <div id="fullMap">
+      <div class="cinema-grid" id="cinemaGrid"></div>
+    </div>
+
+    <!-- Sector map (mobile) -->
+    <div id="sectorMap">
+      <div class="sector-screen">
+        <div class="screen"></div>
+        <div class="screen-label">Screen</div>
+      </div>
+      <div class="sector-grid" id="sectorGrid"></div>
+    </div>
+
+    <!-- Zoomed section (mobile) -->
+    <div id="zoomedSector">
+      <div class="zoom-header">
+        <button class="back-btn" onclick="closeSector()">← Back</button>
+        <span class="zoom-title" id="zoomTitle">Section</span>
+      </div>
+      <div class="cinema-grid" id="zoomedGrid"></div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--available)"></div> Available</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--vip)"></div> VIP</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--selected)"></div> Selected</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--occupied)"></div> Occupied</div>
+    </div>
+
+  </main>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title">Your Booking</div>
+      <div class="sidebar-sub">Select seats from the map</div>
+    </div>
+
+    <div class="section-label">Showtime</div>
+    <div class="showtime-grid">
+      <button class="showtime-btn active" onclick="selectShowtime(this)">
+        6:30 PM <span class="st-date">Today · May 2</span>
+      </button>
+      <button class="showtime-btn" onclick="selectShowtime(this)">
+        9:15 PM <span class="st-date">Today · May 2</span>
+      </button>
+      <button class="showtime-btn" onclick="selectShowtime(this)">
+        11:00 AM <span class="st-date">Sat · May 3</span>
+      </button>
+      <button class="showtime-btn" onclick="selectShowtime(this)">
+        2:45 PM <span class="st-date">Sat · May 3</span>
+      </button>
+    </div>
+
+    <div class="section-label">Tickets</div>
+    <div class="ticket-grid">
+      <div class="ticket-row">
+        <div class="ticket-info">
+          <span class="ticket-name">Standard</span>
+          <span class="ticket-price">$14.00</span>
+        </div>
+        <div class="qty-ctrl">
+          <button class="qty-btn" onclick="changeQty('standard',-1)">−</button>
+          <span class="qty-num" id="qty-standard">0</span>
+          <button class="qty-btn" onclick="changeQty('standard',1)">+</button>
+        </div>
+      </div>
+      <div class="ticket-row">
+        <div class="ticket-info">
+          <span class="ticket-name">VIP Recliner</span>
+          <span class="ticket-price">$22.00</span>
+        </div>
+        <div class="qty-ctrl">
+          <button class="qty-btn" onclick="changeQty('vip',-1)">−</button>
+          <span class="qty-num" id="qty-vip">0</span>
+          <button class="qty-btn" onclick="changeQty('vip',1)">+</button>
+        </div>
+      </div>
+      <div class="ticket-row">
+        <div class="ticket-info">
+          <span class="ticket-name">Concession Combo</span>
+          <span class="ticket-price">+$8.00</span>
+        </div>
+        <div class="qty-ctrl">
+          <button class="qty-btn" onclick="changeQty('combo',-1)">−</button>
+          <span class="qty-num" id="qty-combo">0</span>
+          <button class="qty-btn" onclick="changeQty('combo',1)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Selected Seats</div>
+    <div class="selected-seats-area">
+      <div class="no-seats" id="noSeatsMsg">No seats selected yet</div>
+      <div id="seatTagsContainer"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="price-row">
+        <span class="price-label">Total</span>
+        <span class="price-total" id="totalPrice">$0.00</span>
+      </div>
+      <button class="confirm-btn" id="confirmBtn" disabled onclick="confirmBooking()">
+        Confirm Booking
+      </button>
+    </div>
+  </aside>
+
+</div>
+
+<!-- Mobile bottom bar -->
+<div class="mobile-bar">
+  <div class="mobile-bar-row">
+    <div>
+      <div class="mobile-seats-label" id="mobileSeatsLabel">No seats selected</div>
+      <div style="font-size:0.65rem;color:var(--text-dim);margin-top:2px" id="mobileSeatsDetail"></div>
+    </div>
+    <div class="mobile-total" id="mobileTotalPrice">$0.00</div>
+  </div>
+  <button class="mobile-confirm" id="mobileConfirmBtn" disabled onclick="confirmBooking()">
+    Confirm Booking
+  </button>
+</div>
+
+<!-- Confirmation modal -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-icon">🎬</div>
+    <div class="modal-title">Booking Confirmed!</div>
+    <div class="modal-body">Your seats have been reserved. Enjoy the show!</div>
+    <div class="modal-seats" id="modalSeats"></div>
+    <button class="modal-btn" onclick="closeModal()">Done</button>
+  </div>
+</div>
+
+<script>
+// ── Seat Layout Definition ───────────────────────────────────────────────────
+// 14 rows (A–N), 3 sections: Left (4 cols), Center (8 cols), Right (4 cols)
+const ROWS = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N'];
+const LEFT_COLS   = 4;
+const CENTER_COLS = 8;
+const RIGHT_COLS  = 4;
+const TOTAL_COLS  = LEFT_COLS + CENTER_COLS + RIGHT_COLS;
+
+// VIP rows (front 2 rows = J,K,L,M,N are VIP recliners at back)
+const VIP_ROWS = new Set(['L','M','N']);
+
+// Pre-occupied seats (random realistic spread)
+const OCCUPIED_SEATS = new Set([
+  'A-L2','A-L3','A-C5','A-C6','A-C7','A-R1',
+  'B-L1','B-L4','B-C3','B-C4','B-C9','B-R2','B-R3',
+  'C-C2','C-C5','C-C6','C-C7','C-C8','C-R4',
+  'D-L2','D-L3','D-C1','D-C4','D-C5','D-C6','D-R1','D-R2',
+  'E-C3','E-C4','E-C5','E-C6','E-C7','E-C8','E-R3',
+  'F-L1','F-L2','F-C2','F-C3','F-C6','F-C7','F-R2',
+  'G-C1','G-C2','G-C3','G-C4','G-C5','G-C6','G-C7','G-C8','G-L3','G-R3',
+  'H-L1','H-L2','H-L3','H-L4','H-C2','H-C3','H-C6','H-R1','H-R4',
+  'I-C1','I-C2','I-C3','I-C4','I-C5','I-C6','I-C7','I-C8',
+  'J-L2','J-C3','J-C4','J-C5','J-R2',
+  'K-L1','K-L3','K-C2','K-C7','K-R1','K-R3',
+  'L-C3','L-C4','L-C5','L-C6',
+  'M-L2','M-C2','M-C7','M-R2',
+  'N-C4','N-C5',
+]);
+
+// ── State ────────────────────────────────────────────────────────────────────
+const selectedSeats = new Set();
+const prices = { standard: 14, vip: 22, combo: 8 };
+const quantities = { standard: 0, vip: 0, combo: 0 };
+
+// ── Build seat key ───────────────────────────────────────────────────────────
+function seatKey(row, section, colIdx) {
+  return `${row}-${section}${colIdx}`;
+}
+
+// ── Render full cinema grid ──────────────────────────────────────────────────
+function buildGrid(container, rows, rowFilter) {
+  container.innerHTML = '';
+  const filteredRows = rowFilter ? rows.filter(rowFilter) : rows;
+
+  filteredRows.forEach((row, ri) => {
+    // Row gap after row groups
+    if (ri > 0 && ri % 5 === 0) {
+      const gap = document.createElement('div');
+      gap.className = 'seat-row-gap';
+      container.appendChild(gap);
+    }
+
+    const rowEl = document.createElement('div');
+    rowEl.className = 'seat-row';
+
+    // Row label
+    const lbl = document.createElement('div');
+    lbl.className = 'row-label';
+    lbl.textContent = row;
+    rowEl.appendChild(lbl);
+
+    // Left section
+    const leftSec = document.createElement('div');
+    leftSec.className = 'seat-section';
+    for (let c = 1; c <= LEFT_COLS; c++) {
+      leftSec.appendChild(makeSeat(row, 'L', c, ri));
+    }
+    rowEl.appendChild(leftSec);
+
+    // Aisle
+    const a1 = document.createElement('div'); a1.className = 'aisle';
+    rowEl.appendChild(a1);
+
+    // Center section
+    const centerSec = document.createElement('div');
+    centerSec.className = 'seat-section';
+    for (let c = 1; c <= CENTER_COLS; c++) {
+      centerSec.appendChild(makeSeat(row, 'C', c, ri));
+    }
+    rowEl.appendChild(centerSec);
+
+    // Aisle
+    const a2 = document.createElement('div'); a2.className = 'aisle';
+    rowEl.appendChild(a2);
+
+    // Right section
+    const rightSec = document.createElement('div');
+    rightSec.className = 'seat-section';
+    for (let c = 1; c <= RIGHT_COLS; c++) {
+      rightSec.appendChild(makeSeat(row, 'R', c, ri));
+    }
+    rowEl.appendChild(rightSec);
+
+    container.appendChild(rowEl);
+  });
+}
+
+function makeSeat(row, section, colIdx, rowIndex) {
+  const key = seatKey(row, section, colIdx);
+  const isOccupied = OCCUPIED_SEATS.has(key);
+  const isSelected = selectedSeats.has(key);
+  const isVip = VIP_ROWS.has(row);
+
+  const btn = document.createElement('button');
+  btn.className = 'seat';
+  btn.dataset.key = key;
+  btn.dataset.row = row;
+  btn.dataset.section = section;
+  btn.dataset.col = colIdx;
+  btn.dataset.vip = isVip ? 'true' : 'false';
+  btn.title = `Row ${row} · ${section === 'L' ? 'Left' : section === 'C' ? 'Center' : 'Right'} ${colIdx}${isVip ? ' · VIP' : ''}`;
+  btn.style.animationDelay = `${(rowIndex * TOTAL_COLS + colIdx) * 4}ms`;
+
+  if (isOccupied) {
+    btn.className += ' occupied';
+    btn.disabled = true;
+  } else if (isSelected) {
+    btn.className += ' selected';
+  } else if (isVip) {
+    btn.className += ' vip';
+  } else {
+    btn.className += ' available';
+  }
+
+  if (!isOccupied) {
+    btn.addEventListener('click', () => toggleSeat(key, btn));
+  }
+
+  return btn;
+}
+
+// ── Toggle seat selection ────────────────────────────────────────────────────
+function toggleSeat(key, clickedBtn) {
+  const allBtns = document.querySelectorAll(`[data-key="${key}"]`);
+
+  if (selectedSeats.has(key)) {
+    selectedSeats.delete(key);
+    allBtns.forEach(b => {
+      b.classList.remove('selected');
+      b.classList.add(b.dataset.vip === 'true' ? 'vip' : 'available');
+    });
+  } else {
+    selectedSeats.add(key);
+    allBtns.forEach(b => {
+      b.classList.remove('available', 'vip');
+      b.classList.add('selected');
+    });
+    showToast(`Seat ${key.replace('-','·')} added`);
+  }
+
+  updateUI();
+}
+
+// ── Update sidebar / mobile bar ──────────────────────────────────────────────
+function updateUI() {
+  const seats = [...selectedSeats];
+  const vipCount  = seats.filter(k => VIP_ROWS.has(k.split('-')[0])).length;
+  const stdCount  = seats.length - vipCount;
+
+  // Auto-update quantities to match seat types
+  quantities.vip      = vipCount;
+  quantities.standard = stdCount;
+  document.getElementById('qty-vip').textContent      = vipCount;
+  document.getElementById('qty-standard').textContent = stdCount;
+
+  // Total
+  const seatTotal = stdCount * prices.standard + vipCount * prices.vip;
+  const comboTotal = quantities.combo * prices.combo;
+  const total = seatTotal + comboTotal;
+  const totalStr = `$${total.toFixed(2)}`;
+
+  document.getElementById('totalPrice').textContent    = totalStr;
+  document.getElementById('mobileTotalPrice').textContent = totalStr;
+
+  // Seat tags
+  const tagsContainer  = document.getElementById('seatTagsContainer');
+  const noSeatsMsg     = document.getElementById('noSeatsMsg');
+  const confirmBtn     = document.getElementById('confirmBtn');
+  const headerConfirm  = document.getElementById('headerConfirmBtn');
+  const mobileConfirm  = document.getElementById('mobileConfirmBtn');
+  const mobileLabel    = document.getElementById('mobileSeatsLabel');
+  const mobileDetail   = document.getElementById('mobileSeatsDetail');
+
+  if (seats.length === 0) {
+    noSeatsMsg.style.display = 'block';
+    tagsContainer.innerHTML  = '';
+    confirmBtn.disabled    = true;
+    headerConfirm.disabled = true;
+    mobileConfirm.disabled = true;
+    mobileLabel.textContent  = 'No seats selected';
+    mobileDetail.textContent = '';
+  } else {
+    noSeatsMsg.style.display = 'none';
+    confirmBtn.disabled    = false;
+    headerConfirm.disabled = false;
+    mobileConfirm.disabled = false;
+
+    mobileLabel.textContent  = `${seats.length} seat${seats.length > 1 ? 's' : ''} selected`;
+    mobileDetail.textContent = seats.map(k => k.replace('-','·')).join('  ');
+
+    tagsContainer.innerHTML = seats.sort().map(k =>
+      `<span class="seat-tag" onclick="removeSeat('${k}')">
+        ${k.replace('-','·')} ${VIP_ROWS.has(k.split('-')[0]) ? '★' : ''}
+        <span class="remove">✕</span>
+       </span>`
+    ).join('');
+  }
+
+  // Update sector dots
+  renderSectorMap();
+}
+
+function removeSeat(key) {
+  selectedSeats.delete(key);
+  document.querySelectorAll(`[data-key="${key}"]`).forEach(b => {
+    b.classList.remove('selected');
+    b.classList.add(b.dataset.vip === 'true' ? 'vip' : 'available');
+  });
+  updateUI();
+}
+
+// ── Ticket quantity controls ─────────────────────────────────────────────────
+function changeQty(type, delta) {
+  quantities[type] = Math.max(0, quantities[type] + delta);
+  document.getElementById(`qty-${type}`).textContent = quantities[type];
+  updateUI();
+}
+
+// ── Showtime selector ────────────────────────────────────────────────────────
+function selectShowtime(btn) {
+  document.querySelectorAll('.showtime-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ── Sector map (mobile) ──────────────────────────────────────────────────────
+const ZONES = [
+  { id:'front-left',   label:'Front Left',   rows:['A','B','C','D','E'],    sections:['L'], cols:LEFT_COLS,   wide:false },
+  { id:'front-center', label:'Front Center', rows:['A','B','C','D','E'],    sections:['C'], cols:CENTER_COLS, wide:true  },
+  { id:'front-right',  label:'Front Right',  rows:['A','B','C','D','E'],    sections:['R'], cols:RIGHT_COLS,  wide:false },
+  { id:'mid-left',     label:'Mid Left',     rows:['F','G','H','I'],        sections:['L'], cols:LEFT_COLS,   wide:false },
+  { id:'mid-center',   label:'Mid Center',   rows:['F','G','H','I'],        sections:['C'], cols:CENTER_COLS, wide:true  },
+  { id:'mid-right',    label:'Mid Right',    rows:['F','G','H','I'],        sections:['R'], cols:RIGHT_COLS,  wide:false },
+  { id:'back-left',    label:'Back Left',    rows:['J','K','L','M','N'],    sections:['L'], cols:LEFT_COLS,   wide:false },
+  { id:'back-center',  label:'Back Center',  rows:['J','K','L','M','N'],    sections:['C'], cols:CENTER_COLS, wide:true  },
+  { id:'back-right',   label:'Back Right',   rows:['J','K','L','M','N'],    sections:['R'], cols:RIGHT_COLS,  wide:false },
+];
+
+function getZoneStats(zone) {
+  let total = 0, avail = 0, sel = 0;
+  zone.rows.forEach(row => {
+    zone.sections.forEach(sec => {
+      for (let c = 1; c <= zone.cols; c++) {
+        const key = seatKey(row, sec, c);
+        total++;
+        if (!OCCUPIED_SEATS.has(key)) avail++;
+        if (selectedSeats.has(key)) sel++;
+      }
+    });
+  });
+  return { total, avail, sel };
+}
+
+function renderSectorMap() {
+  const grid = document.getElementById('sectorGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  ZONES.forEach(zone => {
+    const stats = getZoneStats(zone);
+    const zoneEl = document.createElement('div');
+    zoneEl.className = 'sector-zone' + (zone.wide ? ' wide' : '');
+    zoneEl.id = 'zone-' + zone.id;
+
+    // Mini dots
+    const dotsEl = document.createElement('div');
+    dotsEl.className = 'zone-dots';
+    const dotCount = zone.wide ? 16 : 8;
+    const ratio = dotCount / stats.total;
+    const selDots = Math.round(stats.sel * ratio);
+    const occDots = Math.round((stats.total - stats.avail) * ratio);
+    const availvDots = dotCount - selDots - occDots;
+
+    for (let i = 0; i < selDots && i < dotCount; i++) {
+      const d = document.createElement('div'); d.className = 'dot sel'; dotsEl.appendChild(d);
+    }
+    for (let i = 0; i < occDots && selDots + i < dotCount; i++) {
+      const d = document.createElement('div'); d.className = 'dot occ'; dotsEl.appendChild(d);
+    }
+    for (let i = 0; i < availvDots; i++) {
+      const d = document.createElement('div'); d.className = 'dot'; dotsEl.appendChild(d);
+    }
+
+    zoneEl.appendChild(dotsEl);
+    zoneEl.innerHTML += `
+      <div class="zone-label">${zone.label}</div>
+      <div class="zone-avail">${stats.avail} free</div>`;
+
+    zoneEl.addEventListener('click', () => openSector(zone));
+    grid.appendChild(zoneEl);
+  });
+}
+
+let currentZone = null;
+
+function openSector(zone) {
+  currentZone = zone;
+  document.getElementById('sectorMap').style.display    = 'none';
+  document.getElementById('zoomedSector').style.display = 'block';
+  document.getElementById('zoomTitle').textContent = zone.label;
+
+  const grid = document.getElementById('zoomedGrid');
+  grid.innerHTML = '';
+
+  zone.rows.forEach((row, ri) => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'seat-row';
+
+    const lbl = document.createElement('div');
+    lbl.className = 'row-label';
+    lbl.textContent = row;
+    rowEl.appendChild(lbl);
+
+    const sec = document.createElement('div');
+    sec.className = 'seat-section';
+    for (let c = 1; c <= zone.cols; c++) {
+      sec.appendChild(makeSeat(row, zone.sections[0], c, ri));
+    }
+    rowEl.appendChild(sec);
+    grid.appendChild(rowEl);
+  });
+}
+
+function closeSector() {
+  document.getElementById('zoomedSector').style.display = 'none';
+  document.getElementById('sectorMap').style.display    = 'block';
+  renderSectorMap();
+}
+
+// ── Confirm booking ──────────────────────────────────────────────────────────
+function confirmBooking() {
+  if (!selectedSeats.size) return;
+  const seats = [...selectedSeats].sort().map(k => k.replace('-','·')).join(', ');
+  document.getElementById('modalSeats').textContent = `Seats: ${seats}`;
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modalBackdrop')) return;
+  document.getElementById('modalBackdrop').classList.remove('open');
+  // Clear selections after confirm
+  if (!e) {
+    selectedSeats.forEach(key => {
+      document.querySelectorAll(`[data-key="${key}"]`).forEach(b => {
+        b.classList.remove('selected');
+        OCCUPIED_SEATS.add(key);
+        b.classList.add('occupied');
+        b.disabled = true;
+      });
+    });
+    selectedSeats.clear();
+    updateUI();
+    renderSectorMap();
+  }
+}
+
+// ── Toast ────────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+buildGrid(document.getElementById('cinemaGrid'), ROWS);
+renderSectorMap();
+</script>
+</body>
+</html>
