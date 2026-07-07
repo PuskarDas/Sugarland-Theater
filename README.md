@@ -1,121 +1,84 @@
-# Sugarland Theaters Seat Booking
+# Sugarland Theaters Booking Platform
 
-A polished, single-page cinema seat-booking prototype for Sugarland Theaters. The experience focuses on fast seat selection, clear ticket pricing, and a responsive theater map that works across desktop and mobile screens.
+A polished, fully functional modern cinema seat-booking web application for Sugarland Theaters, built using **Vite + React** and **Vanilla CSS**. The platform offers multiple movies, persistent bookings, automated smart seat allocation, an interactive concession stand, and a transaction vault displaying historical tickets with generated QR codes.
 
-## Overview
+---
 
-Sugarland Theaters Seat Booking is a standalone HTML, CSS, and JavaScript project. It presents a premium theater reservation flow for **Interstellar: Director's Cut**, including an interactive auditorium layout, showtime selection, ticket totals, concession add-ons, and a booking confirmation modal.
+## 🌟 Key Features
 
-The project does not require a build system, framework, package manager, or backend. Open the HTML file in a browser and it runs immediately.
+* **Smart Seat-Ticket Sync**: Click on the seat map directly or use the ticket counters (`+` / `−` buttons) to auto-assign the best available seats (prioritizing the center rows).
+* **Multi-Movie & Showtime States**: Supports browsing and booking for three major films (*Interstellar: Director's Cut*, *Dune: Part Two*, and *Oppenheimer*). Seating configurations and ticket carts are isolated per movie and showtime.
+* **Persistent Seating Databases**: Booking a seat marks it permanently as occupied for that specific showtime. Seating maps and transactions are preserved inside browser `localStorage` across refreshes.
+* **Interactive Concession stand**: Popups for snacks (Popcorn Combo, Nachos Deluxe, Soda Fountain, and Sweet Cravings Bundle) with item quantity controls and pricing updates.
+* **My Tickets Vault**: Click **My Tickets** in the header to view a historical record of all past bookings, complete with seat numbers, purchase breakdowns, and ticket QR codes.
+* **Premium Cinema Aesthetics**: Dark mode UI with glassmorphic cards, screen glow filters, custom neon badges, custom scrollbars, and staggered seat entry animations.
 
-## Features
+---
 
-- Interactive 14-row theater seat map with left, center, and right seating sections
-- Available, selected, occupied, and VIP seat states
-- VIP recliner pricing for back rows
-- Live booking summary with selected seat tags
-- Automatic ticket quantity updates based on selected standard and VIP seats
-- Optional concession combo quantity controls
-- Showtime selector with multiple showtimes
-- Real-time total price calculation
-- Responsive mobile layout with section-based seat navigation
-- Confirmation modal that reserves selected seats in the current session
-- Toast feedback when seats are added
-- Premium dark cinema UI with gold accents, screen glow, and subtle animations
+## 🛠️ Technology Stack
 
-## Project Structure
+* **Core**: React 19, Lucide React (for premium icons), Canvas Confetti (celebratory checkouts).
+* **Build System**: Vite.
+* **Styling**: Pure Vanilla CSS.
+* **Fonts**: Bebas Neue (headers) and Jost (body text) via Google Fonts.
+
+---
+
+## 📁 Project Structure
 
 ```text
 Sugarland Theater/
-+-- README.md
-`-- sugarland_theater.html
+├── public/
+├── src/
+│   ├── assets/               # Movie posters and snack photos
+│   │   ├── interstellar.jpg
+│   │   ├── dune.jpg
+│   │   ├── oppenheimer.jpg
+│   │   └── popcorn.jpg
+│   ├── components/           # Modular React components
+│   │   ├── MovieCarousel.jsx  # Movie listing slider
+│   │   ├── ShowtimePicker.jsx # Showtime select grids
+│   │   ├── SeatMap.jsx        # Desktop layout & mobile zoomed views
+│   │   ├── ConcessionsStore.jsx # Snack shop modal
+│   │   ├── BookingSummary.jsx # Cart summary sidebar
+│   │   ├── ConfirmationModal.jsx # Receipt popup with confetti & QR code
+│   │   └── BookingHistory.jsx # Slide-out ticket drawer
+│   ├── App.css               # Main container helper (empty)
+│   ├── index.css             # Main styling, themes, animations
+│   ├── App.jsx               # Global state coordinator
+│   └── main.jsx              # React mount entry
+├── index.html                # App mount template
+├── package.json              # Build scripts and npm dependencies
+├── vite.config.js            # Vite configuration
+├── README.md                 # Project documentation
+└── sugarland_theater.html    # Original static prototype (preserved for reference)
 ```
 
-## Getting Started
+---
 
-Because this is a static project, there is nothing to install.
+## 🚀 Getting Started
 
-1. Open the project folder.
-2. Double-click `sugarland_theater.html`.
-3. The booking interface will open in your default browser.
+To run the application locally on your machine, follow these steps:
 
-You can also serve it locally with any static file server if you prefer:
+### Prerequisites
+Make sure you have **Node.js** (v18+ recommended) and **npm** installed.
 
+### 1. Install Dependencies
+Navigate to the project root directory and run:
 ```bash
-python -m http.server 8000
+npm install
 ```
 
-Then visit:
-
-```text
-http://localhost:8000/sugarland_theater.html
+### 2. Run the Development Server
+Start the hot-reloading dev server:
+```bash
+npm run dev
 ```
+Once started, open **`http://localhost:5173/`** in your browser to view the application.
 
-## How To Use
-
-1. Choose a showtime from the booking panel.
-2. Select available seats from the theater map.
-3. Add concession combos if desired.
-4. Review the selected seats and total price.
-5. Click **Confirm Booking**.
-6. Close the confirmation modal with **Done** to mark those seats as occupied for the current browser session.
-
-On mobile, the full theater is grouped into front, middle, and back sections. Tap a section to zoom into its seats, then use **Back** to return to the section overview.
-
-## Seat And Pricing Model
-
-The auditorium contains 14 rows, from `A` through `N`.
-
-- Standard rows: `A` through `K`
-- VIP rows: `L`, `M`, and `N`
-- Standard ticket: `$14.00`
-- VIP recliner ticket: `$22.00`
-- Concession combo: `+$8.00`
-
-Seat IDs use this pattern:
-
-```text
-Row-SectionColumn
+### 3. Build for Production
+To build a optimized, static production bundle:
+```bash
+npm run build
 ```
-
-Examples:
-
-```text
-A-L2
-F-C5
-N-R3
-```
-
-Where section values are:
-
-- `L`: left section
-- `C`: center section
-- `R`: right section
-
-## Customization
-
-Most of the app can be customized directly inside `sugarland_theater.html`.
-
-- Update branding in the header markup
-- Change colors in the `:root` CSS variables
-- Adjust seat count using `LEFT_COLS`, `CENTER_COLS`, and `RIGHT_COLS`
-- Edit theater rows in the `ROWS` array
-- Change VIP rows in `VIP_ROWS`
-- Modify unavailable seats in `OCCUPIED_SEATS`
-- Update ticket prices in the `prices` object
-- Replace showtimes in the `.showtime-grid` markup
-
-## Tech Stack
-
-- HTML5
-- CSS3
-- Vanilla JavaScript
-- Google Fonts: Bebas Neue and Jost
-
-## Notes
-
-This is a frontend prototype. Seat reservations are stored only in memory while the page is open, so refreshing the page resets the theater state to the default layout.
-
-## License
-
-No license has been specified yet. Add one before publishing or distributing the project.
+The compiled assets will be outputted to the `dist/` directory.
